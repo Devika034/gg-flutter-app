@@ -68,6 +68,17 @@ class PatientRiskBaseline(Base):
     nephropathy_10y = Column(Float)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+class DailyMeal(Base):
+    __tablename__ = "daily_meals"
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    email = Column(String, index=True)
+    date = Column(String, default=lambda: datetime.utcnow().strftime("%Y-%m-%d"))
+    meal_type = Column(String) # Breakfast, Lunch, Dinner
+    food_name = Column(String)
+    is_as_prescribed = Column(Boolean, default=True)
+    gl_value = Column(Float)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
 Base.metadata.create_all(bind=engine)
 
 # -------------------------------
@@ -102,6 +113,13 @@ class ProfileUpdate(BaseModel):
     lastSystolicBP: Optional[float]
     lastDiastolicBP: Optional[float]
     medicalNotes: Optional[str]
+
+class LogMealRequest(BaseModel):
+    email: str
+    meal_type: str
+    food_name: str
+    is_as_prescribed: bool
+    gl_value: float
 
 # -------------------------------
 # UTILS
@@ -200,6 +218,33 @@ async def update_profile(req: ProfileUpdate):
     db.commit()
     db.close()
     return {"message": "Profile updated successfully"}
+
+@app.post("/log-meal")
+async def log_meal(req: LogMealRequest):
+    db = SessionLocal()
+    meal = DailyMeal(
+        email=req.email,
+        meal_type=req.meal_type,
+        food_name=req.food_name,
+        is_as_prescribed=req.is_as_prescribed,
+        gl_value=req.gl_value
+    )
+    db.add(meal)
+    db.commit()
+    db.close()
+    return {"message": "Meal logged successfully"}
+
+@app.get("/daily-gl/{email}")
+async def get_daily_gl(email: str):
+    db = SessionLocal()
+    today = datetime.utcnow().strftime("%Y-%m-%d")
+    meals = db.query(DailyMeal).filter(
+        DailyMeal.email == email,
+        DailyMeal.date == today
+    ).all()
+    total_gl = sum(m.gl_value for m in meals)
+    db.close()
+    return {"total_gl": total_gl, "meals": [m.food_name for m in meals]}
 
 # --------------------------------------------------
 # OCR & EXTRACTION

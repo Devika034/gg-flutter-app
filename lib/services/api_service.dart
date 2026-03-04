@@ -174,4 +174,32 @@ class ApiService {
       throw Exception("Failed to analyze tracker data");
     }
   }
+
+  // === AI Adaptive Diet ===
+  static Future<void> logMealToDB(String email, String mealType,
+      String foodName, bool asPrescribed, double glValue) async {
+    final response = await http.post(
+      Uri.parse("$baseUrl/module3/log-meal"),
+      headers: {"Content-Type": "application/json"},
+      body: jsonEncode({
+        "email": email,
+        "meal_type": mealType,
+        "food_name": foodName,
+        "is_as_prescribed": asPrescribed,
+        "gl_value": glValue,
+      }),
+    );
+    if (response.statusCode != 200) {
+      throw Exception("Failed to log meal to DB");
+    }
+  }
+
+  static Future<Map<String, dynamic>> getAdaptivePlan(String email) async {
+    final response = await http.get(Uri.parse("$baseUrl/adaptive-plan/$email"));
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else {
+      throw Exception("Failed to fetch adaptive plan");
+    }
+  }
 }

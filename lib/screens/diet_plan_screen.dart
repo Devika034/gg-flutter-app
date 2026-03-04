@@ -81,21 +81,27 @@ class DietPlanScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildSummaryHeader(context, diet),
+                    if (diet.aiAdvice != null) ...[
+                      const SizedBox(height: 24),
+                      _buildAICoachCard(context, diet.aiAdvice!),
+                    ],
                     const SizedBox(height: 32),
                     _buildMealSection(
                         context,
                         'Breakfast',
                         diet.todaysPlan!.breakfast,
                         Icons.wb_sunny_rounded,
-                        Colors.orangeAccent),
+                        Colors.orangeAccent,
+                        diet),
                     _buildMealSection(context, 'Lunch', diet.todaysPlan!.lunch,
-                        Icons.wb_cloudy_rounded, Colors.blueAccent),
+                        Icons.wb_cloudy_rounded, Colors.blueAccent, diet),
                     _buildMealSection(
                         context,
                         'Dinner',
                         diet.todaysPlan!.dinner,
                         Icons.nightlight_round,
-                        Colors.indigoAccent),
+                        Colors.indigoAccent,
+                        diet),
                     const SizedBox(height: 40),
                     Center(
                       child: ElevatedButton.icon(
@@ -153,6 +159,34 @@ class DietPlanScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildAICoachCard(BuildContext context, String advice) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.greenAccent.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.greenAccent.withOpacity(0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.auto_awesome_rounded, color: Colors.greenAccent),
+              const SizedBox(width: 8),
+              const Text('AI Health Coach',
+                  style: TextStyle(
+                      color: Colors.greenAccent, fontWeight: FontWeight.bold)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(advice,
+              style: const TextStyle(color: Colors.white, fontSize: 14)),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSummaryItem(
       String label, String value, IconData icon, Color color) {
     return Column(
@@ -171,7 +205,7 @@ class DietPlanScreen extends StatelessWidget {
   }
 
   Widget _buildMealSection(BuildContext context, String title, List items,
-      IconData icon, Color color) {
+      IconData icon, Color color, DietService diet) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -204,25 +238,31 @@ class DietPlanScreen extends StatelessWidget {
                         color: Colors.white, fontWeight: FontWeight.bold)),
                 subtitle: Text('${item.quantity} • ${item.type}',
                     style: const TextStyle(color: Colors.white60)),
-                trailing: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('GL: ${item.gl}',
-                          style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Colors.greenAccent)),
-                      Text('GI: ${item.gi}',
-                          style: const TextStyle(
-                              fontSize: 10, color: Colors.white54)),
-                    ],
-                  ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('GL: ${item.gl}',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.greenAccent)),
+                        Text('GI: ${item.gi}',
+                            style: const TextStyle(
+                                fontSize: 10, color: Colors.white54)),
+                      ],
+                    ),
+                    const SizedBox(width: 16),
+                    IconButton(
+                        onPressed: () {
+                          diet.confirmMeal(title, item.food, item.gl);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Logged ${item.food}')));
+                        },
+                        icon: const Icon(Icons.check_circle_outline_rounded,
+                            color: Colors.greenAccent)),
+                  ],
                 ),
               ),
             )),

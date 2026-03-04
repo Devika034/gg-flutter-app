@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../models/food_model.dart';
 import '../models/food_analysis.dart';
@@ -13,11 +14,13 @@ class DietService extends ChangeNotifier {
 
   bool _isLoading = false;
   DietPlan? _todaysPlan;
+  String? _aiAdvice;
   final List<MealLog> _logs = [];
   double _consumedGL = 0.0;
 
   bool get isLoading => _isLoading;
   DietPlan? get todaysPlan => _todaysPlan;
+  String? get aiAdvice => _aiAdvice;
   List<MealLog> get logs => _logs;
   double get consumedGL => _consumedGL;
 
@@ -97,6 +100,14 @@ class DietService extends ChangeNotifier {
 
       _logs.add(newLog);
       _consumedGL += newLog.totalGL;
+
+      // Sync with DailyMeal DB for AI adaptive logic
+      for (var item in items) {
+        await ApiService.logMealToDB(
+            profile.email, "Manual", item.food, false, item.gl);
+      }
+
+      await fetchAdaptivePlan();
     } catch (e) {
       debugPrint("Error logging meal: $e");
     } finally {
@@ -135,6 +146,44 @@ class DietService extends ChangeNotifier {
     } catch (e) {
       debugPrint("Error predicting spike: $e");
       return null;
+    }
+  }
+
+  Future<void> confirmMeal(String mealType, String food, double gl) async {
+    final profile = ProfileService().profile;
+    if (profile == null) return;
+
+    try {
+      await ApiService.logMealToDB(profile.email, mealType, food, true, gl);
+      _consumedGL += gl;
+      notifyListeners();
+
+      // After confirming, get an updated plan/advice from AI
+      await fetchAdaptivePlan();
+    } catch (e) {
+      debugPrint("Error confirming meal: $e");
+    }
+  }
+
+  Future<void> fetchAdaptivePlan() async {
+    final profile = ProfileService().profile;
+    if (profile == null) return;
+
+    try {
+      final data = await ApiService.getAdaptivePlan(profile.email);
+      final rawPlan = data['plan'];
+
+      try {
+        final decoded = jsonDecode(rawPlan);
+        _aiAdvice = decoded['analysis'] ?? "No analysis available.";
+      } catch (e) {
+        // Fallback for plain text or malformed JSON
+        _aiAdvice = rawPlan.toString();
+      }
+
+      notifyListeners();
+    } catch (e) {
+      debugPrint("Error fetching adaptive plan: $e");
     }
   }
 }

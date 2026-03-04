@@ -12,12 +12,21 @@ class SpikePredictionScreen extends StatefulWidget {
 class _SpikePredictionScreenState extends State<SpikePredictionScreen> {
   SpikePredictionResult? _result;
   bool _isLoading = false;
+  final TextEditingController _giController =
+      TextEditingController(text: "55.0");
+
+  @override
+  void dispose() {
+    _giController.dispose();
+    super.dispose();
+  }
 
   void _getPrediction() async {
+    final double userGi = double.tryParse(_giController.text) ?? 55.0;
     setState(() => _isLoading = true);
     // Simulation logic for prediction based on current logged GL
     final result =
-        await DietService().predictSpike(55.0, DietService().consumedGL);
+        await DietService().predictSpike(userGi, DietService().consumedGL);
     if (!mounted) return;
     setState(() {
       _result = result;
@@ -45,6 +54,19 @@ class _SpikePredictionScreenState extends State<SpikePredictionScreen> {
               'Predict potential glucose spikes based on your current glycemic load.',
               style: TextStyle(color: Colors.grey),
               textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 40.0),
+              child: TextField(
+                controller: _giController,
+                keyboardType: TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: 'Daily GI Level',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.monitor_weight_outlined),
+                ),
+              ),
             ),
             const SizedBox(height: 32),
             if (_result == null)

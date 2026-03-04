@@ -7,6 +7,7 @@ import 'spike_prediction_screen.dart';
 import 'complications_screen.dart';
 import 'symptom_check_screen.dart';
 import 'stats_screen.dart';
+import '../services/api_service.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -71,7 +72,7 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(height: 16),
                     _buildFeatureGrid(context),
                     const SizedBox(height: 32),
-                    _buildDailyReminderCard(),
+                    _buildAINudge(profile.email),
                   ],
                 ),
               ),
@@ -204,27 +205,72 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildDailyReminderCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.indigo.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.indigo.withOpacity(0.1)),
-      ),
-      child: const Row(
-        children: [
-          Icon(Icons.lightbulb, color: Colors.orange),
-          SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Remember to check your glucose level 2 hours after lunch!',
-              style: TextStyle(fontStyle: FontStyle.italic),
-            ),
+  Widget _buildAINudge(String email) {
+    final now = DateTime.now();
+    String targetMeal = "";
+    if (now.hour >= 9 && now.hour < 12) targetMeal = "Breakfast";
+    if (now.hour >= 14 && now.hour < 18) targetMeal = "Lunch";
+    if (now.hour >= 20) targetMeal = "Dinner";
+
+    if (targetMeal == "") return const SizedBox.shrink();
+
+    return FutureBuilder<Map<String, dynamic>>(
+      future: ApiService.getAdaptivePlan(email),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const SizedBox.shrink();
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: Colors.white.withOpacity(0.2)),
           ),
-        ],
-      ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.auto_awesome_rounded,
+                      color: Colors.orangeAccent, size: 20),
+                  const SizedBox(width: 8),
+                  Text('AI Coach Nudge',
+                      style: TextStyle(
+                          color: Colors.white.withOpacity(0.9),
+                          fontWeight: FontWeight.bold)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'It is $targetMeal time! Have you followed your diet plan? Tap to confirm or log changes.',
+                style: const TextStyle(color: Colors.white70, fontSize: 14),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (context) => const DietPlanScreen()),
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: Colors.indigo.shade900,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: const Text('Check Plan'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
